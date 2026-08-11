@@ -45,7 +45,6 @@ Multi::Multi(const std::string& confFile) :
     m_confFile(confFile),
     m_conf(),
     m_modems(),
-    m_trace(false),
     m_debug(false)
 {
     /* stub */
@@ -179,13 +178,9 @@ bool Multi::readParams()
 {
     yaml::Node systemConf = m_conf["system"];
 
-    m_trace = systemConf["trace"].as<bool>(false);
     m_debug = systemConf["debug"].as<bool>(false);
 
     LogInfo("General Parameters");
-
-    LogInfo("    Trace: %s", m_trace ? "yes" : "no");
-
     if (m_debug) {
         LogInfo("    Debug: yes");
     }
@@ -206,7 +201,6 @@ bool Multi::createModems()
             std::string uartPort = modemProtocol["port"].as<std::string>();
             uint32_t uartSpeed = modemProtocol["speed"].as<uint32_t>(115200);
 
-            bool trace = m_trace;
             bool debug = m_debug;
 
             // if modem debug is being forced from the commandline -- enable modem debug
@@ -258,7 +252,7 @@ bool Multi::createModems()
 
             modemPort = new port::PseudoPTYPort(uartPort, serialSpeed, false);
 
-            Modem* modem = new Modem(modemPort, (uint8_t)i, uartPort, trace, debug);
+            Modem* modem = new Modem(modemPort, (uint8_t)i, uartPort, debug);
 
             // Configure per-modem UDP link to MMDVM-Multi
             yaml::Node multiModemConf = modemConf["multiModem"];

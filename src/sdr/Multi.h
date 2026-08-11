@@ -56,7 +56,6 @@ private:
     std::vector<modem::Modem*> m_modems;
 
     static bool s_running;
-    bool m_trace;
     bool m_debug;
 
     /**

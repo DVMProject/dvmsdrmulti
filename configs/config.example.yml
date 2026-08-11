@@ -35,7 +35,7 @@ log:
     # Full path for the directory to store the log files.
     filePath: .
     # Log filename prefix.
-    fileRoot: DVMSDRIQ
+    fileRoot: DVMSDRMULTI
 
 #
 # Virtual Modem Configuration
@@ -80,10 +80,5 @@ modems:
 # System Configuration
 #
 system:
-    # Flag indicating whether or not verbose logging is enabled.
-    verbose: true
     # Flag indicating whether or not debug logging is enabled.
     debug: false
-    # Flag indicating whether or not trace logging is enabled.
-    trace: false
-

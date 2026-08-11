@@ -21,7 +21,7 @@ using namespace modem;
 
 /* Initializes a new instance of the Modem class. */
 
-Modem::Modem(port::IModemPort* port, uint8_t id, std::string ptyPort, bool verbose, bool debug) :
+Modem::Modem(port::IModemPort* port, uint8_t id, std::string ptyPort, bool debug) :
     m_port(port),
     m_modemId(id + 1),
     m_modemPty(ptyPort),
@@ -36,7 +36,6 @@ Modem::Modem(port::IModemPort* port, uint8_t id, std::string ptyPort, bool verbo
     m_dcd(false),
     m_serial(this),
     m_io(this, debug),
-    m_verbose(verbose),
     m_debug(debug),
     m_dmrIdleRX(this),
     m_dmrRX(this),

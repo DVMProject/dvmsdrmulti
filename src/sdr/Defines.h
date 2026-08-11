@@ -29,7 +29,7 @@
 // ---------------------------------------------------------------------------
 
 #undef __PROG_NAME__
-#define __PROG_NAME__ "Digital Voice Modem SDR-Multi"
+#define __PROG_NAME__ "Digital Voice Modem SDR Multi"
 #define __NET_NAME__ "DVM_SDR_MULTI"
 #undef __EXE_NAME__
 #define __EXE_NAME__ "dvmsdrmulti"

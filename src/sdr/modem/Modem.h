@@ -71,10 +71,9 @@ namespace modem
          * @param port The PTY port for this virtual modem.
          * @param id Numerical identifier for this virtual modem.
          * @param ptyPort String for the PTY port for this modem.
-         * @param verbose Flag indicating whether air interface modem verbose is enabled.
          * @param debug Flag indicating whether air interface modem debug is enabled.
          */
-        Modem(port::IModemPort* port, uint8_t id, std::string ptyPort, bool verbose, bool debug);
+        Modem(port::IModemPort* port, uint8_t id, std::string ptyPort, bool debug);
         /**
          * @brief Finalizes a new instance of the Modem class.
          */
@@ -171,7 +170,6 @@ namespace modem
         SerialPort m_serial;
         IO m_io;
 
-        bool m_verbose;
         bool m_debug;
 
         /* DMR BS */
