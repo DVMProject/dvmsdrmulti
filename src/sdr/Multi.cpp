@@ -213,6 +213,16 @@ bool Multi::createModems()
             LogInfo("    PTY Port: %s", uartPort.c_str());
             LogInfo("    PTY Speed: %u", uartSpeed);
 
+            // Configure per-modem UDP link to MMDVM-Multi
+            yaml::Node multiModemConf = modemConf["multiModem"];
+            std::string mmLocalAddress = multiModemConf["localAddress"].as<std::string>("127.0.0.1");
+            uint16_t mmLocalPort = (uint16_t)multiModemConf["localPort"].as<uint32_t>(48100U + (uint32_t)i * 2U);
+            std::string mmMultiAddress = multiModemConf["multiAddress"].as<std::string>("127.0.0.1");
+            uint16_t mmMultiPort = (uint16_t)multiModemConf["multiPort"].as<uint32_t>(48200U + (uint32_t)i * 2U);
+
+            LogInfo("    MMDVM Multi Link: local(%s:%u) <--> multi(%s:%u)",
+                mmLocalAddress.c_str(), mmLocalPort, mmMultiAddress.c_str(), mmMultiPort);
+
             port::IModemPort* modemPort = nullptr;
             port::SERIAL_SPEED serialSpeed = port::SERIAL_115200;
             switch (uartSpeed) {
@@ -253,19 +263,7 @@ bool Multi::createModems()
             modemPort = new port::PseudoPTYPort(uartPort, serialSpeed, false);
 
             Modem* modem = new Modem(modemPort, (uint8_t)i, uartPort, debug);
-
-            // Configure per-modem UDP link to MMDVM-Multi
-            yaml::Node multiModemConf = modemConf["multiModem"];
-            std::string mmLocalAddress = multiModemConf["localAddress"].as<std::string>("127.0.0.1");
-            uint16_t mmLocalPort = (uint16_t)multiModemConf["localPort"].as<uint32_t>(48100U + (uint32_t)i * 2U);
-            std::string mmMultiAddress = multiModemConf["multiAddress"].as<std::string>("127.0.0.1");
-            uint16_t mmMultiPort = (uint16_t)multiModemConf["multiPort"].as<uint32_t>(48200U + (uint32_t)i * 2U);
-
             modem->setMultiAddress(mmLocalAddress, mmLocalPort, mmMultiAddress, mmMultiPort);
-
-            LogInfo("    MMDVM Multi Link: local(%s:%u) <--> multi(%s:%u)",
-                mmLocalAddress.c_str(), mmLocalPort, mmMultiAddress.c_str(), mmMultiPort);
-
             bool ret = modem->open();
             if (!ret) {
                 LogError(LOG_HOST, "Failed to open PTY for %s", uartPort.c_str());
