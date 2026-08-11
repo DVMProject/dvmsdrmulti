@@ -120,7 +120,7 @@ int Multi::run()
         "Copyright (c) 2025-2026 Bryan Biedenkapp, N2PLL and DVMProject (https://github.com/dvmproject) Authors.\r\n" \
         "Portions Copyright (c) 2015-2021 by Jonathan Naylor, G4KLX and others\r\n" \
         HIGHLY_UNNECESSARY_DISCLAIMER_FOR_THE_MENTAL "\r\n" \
-        ">> SDR Daemon\r\n");
+        ">> SDR MMDVM-Multi Daemon\r\n");
 
     // read base parameters from configuration
     ret = readParams();
@@ -145,7 +145,7 @@ int Multi::run()
     ::memset(&utsinfo, 0, sizeof(utsinfo));
     ::uname(&utsinfo);
 
-    ::LogInfoEx(LOG_HOST, "[ OK ] SDR-Multi is up and running on %s %s %s", utsinfo.sysname, utsinfo.release, utsinfo.machine);
+    ::LogInfoEx(LOG_HOST, "[ OK ] SDR Multi is up and running on %s %s %s", utsinfo.sysname, utsinfo.release, utsinfo.machine);
 
     while (!g_killed) {
         uint32_t ms = stopWatch.elapsed();
