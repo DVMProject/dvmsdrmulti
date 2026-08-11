@@ -1,0 +1,89 @@
+#
+# Digital Voice Modem - SDR Software Configuration
+#
+# Each virtual modem connects to:
+#   - a PTY port (presented to an upstream dvmhost instance)
+#   - a UDP socket pair to exchange I/Q frames with MMDVM-Multi
+#
+# Wire protocol is the MMDVM-IQ CSDRMulti format:
+#   RX datagram (MMDVM-Multi → dvmsdriq):
+#     [uint32_t count=720][uint32_t rssi][uint8_t ctrl[720]][int16_t smpl[720]]
+#   TX reply (dvmsdriq → MMDVM-Multi):
+#     [uint32_t count=720][uint8_t ctrl[720]][int16_t smpl[720]]  (or [uint32_t 0] if no data)
+#
+
+# Flag indicating whether the host will run as a background or foreground task.
+daemon: true
+
+#
+# Logging Configuration
+#
+#   Logging Levels:
+#     1 - Debug
+#     2 - Informational
+#     3 - Warning
+#     4 - Error
+#     5 - Fatal
+#
+log:
+    # Console display logging level (used when in foreground).
+    displayLevel: 1
+    # File logging level.
+    fileLevel: 1
+    # Flag indicating file logs should be sent to syslog instead of a file.
+    useSyslog: false
+    # Full path for the directory to store the log files.
+    filePath: .
+    # Log filename prefix.
+    fileRoot: DVMSDRIQ
+
+#
+# Virtual Modem Configuration
+#
+# Each entry creates one virtual modem. A modem exposes a PTY to dvmhost and
+# maintains an independent UDP link to one channel on an MMDVM-Multi instance.
+#
+modems:
+    - protocol:
+        # PTY device path presented to an upstream dvmhost.
+        port: /tmp/dvm0
+        # Serial speed for the PTY framing (default 115200; change only when
+        # the corresponding dvmhost modem configuration also changes).
+        speed: 115200
+
+      #
+      # MMDVM-Multi UDP link for this modem channel.
+      #
+      # localAddress / localPort  : local socket dvmsdriq binds to receive I/Q frames.
+      # multiAddress / multiPort  : MMDVM-Multi peer address/port for this channel.
+      #
+      # Ports must be unique per modem. The defaults below stride by 2 so that
+      # modem 0 uses 48100/48200, modem 1 uses 48102/48202, etc.
+      #
+      multiModem:
+        localAddress: 127.0.0.1
+        localPort: 48100
+        multiAddress: 127.0.0.1
+        multiPort: 48200
+
+    - protocol:
+        port: /tmp/dvm1
+        speed: 115200
+
+        multiModem:
+          localAddress: 127.0.0.1
+          localPort: 48102
+          multiAddress: 127.0.0.1
+          multiPort: 48202
+
+#
+# System Configuration
+#
+system:
+    # Flag indicating whether or not verbose logging is enabled.
+    verbose: true
+    # Flag indicating whether or not debug logging is enabled.
+    debug: false
+    # Flag indicating whether or not trace logging is enabled.
+    trace: false
+
