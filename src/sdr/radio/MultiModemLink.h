@@ -137,6 +137,11 @@ namespace radio
          */
         uint32_t txCount() const;
         /**
+         * @brief Clears all queued TX samples.
+         * @returns uint32_t Number of dropped queued TX samples.
+         */
+        uint32_t clearTx();
+        /**
          * @brief Gets the remaining space in the TX ring buffer.
          * @returns uint16_t Number of free sample slots.
          */

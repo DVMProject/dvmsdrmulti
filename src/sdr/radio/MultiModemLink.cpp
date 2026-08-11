@@ -295,6 +295,15 @@ uint32_t MultiModemLink::txCount() const
     return m_txHead - m_txTail;
 }
 
+/* Clears all queued TX samples and returns the number dropped. */
+
+uint32_t MultiModemLink::clearTx()
+{
+    const uint32_t dropped = txCount();
+    m_txTail = m_txHead;
+    return dropped;
+}
+
 /* Returns the remaining free space in the TX ring buffer. */
 
 uint16_t MultiModemLink::getTxSpace() const

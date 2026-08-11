@@ -192,19 +192,26 @@ void IO::process()
     if (m_modem->m_cosLockoutEnable)
         m_lockout = getCOSInt();
 
-    // tx hang: deassert PTT once no new samples arrive for TX_HANG_MS
+    // tx hang: deassert PTT once host write activity stops for TX_HANG_MS
     const uint64_t nowMs = monotonicMs();
     if (m_modem->m_tx) {
-        if (m_txBuffer.getData() > 0U) {
-            m_txLastActivityMs = nowMs;
-        } else {
-            const bool hangExpired = (m_txLastActivityMs == 0U) || ((nowMs - m_txLastActivityMs) >= TX_HANG_MS);
-            if (hangExpired) {
-                m_modem->m_tx = false;
-                if (m_debug)
-                    ::LogDebugEx(LOG_SDR, "IO::process()", "TX hang expired, TX OFF");
-                setPTTInt(m_pttInvert ? true : false);
+        const bool hangExpired = (m_txLastActivityMs != 0U) && ((nowMs - m_txLastActivityMs) >= TX_HANG_MS);
+        if (hangExpired) {
+            uint32_t droppedLocal = 0U;
+            int16_t dropSample = 0;
+            uint8_t dropCtrl = MARK_NONE;
+            while (m_txBuffer.get(dropSample, dropCtrl))
+                droppedLocal++;
+
+            const uint32_t droppedLink = m_link.clearTx();
+
+            m_modem->m_tx = false;
+            if (m_debug) {
+                ::LogDebugEx(LOG_SDR, "IO::process()",
+                    "TX hang expired, TX OFF (dropped pending local=%u, link=%u)",
+                    droppedLocal, droppedLink);
             }
+            setPTTInt(m_pttInvert ? true : false);
         }
     }
 
