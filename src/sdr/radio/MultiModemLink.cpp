@@ -13,6 +13,7 @@
  */
 #include "radio/MultiModemLink.h"
 #include "common/Log.h"
+#include "common/Utils.h"
 
 #include <cstring>
 #include <cerrno>
@@ -31,17 +32,19 @@ using namespace radio;
 
 /* Initializes a new instance of the MultiModemLink class. */
 
-MultiModemLink::MultiModemLink() :
+MultiModemLink::MultiModemLink(bool debug) :
     m_fd(-1),
     m_modemAddr(),
     m_modemAddrLen(0U),
+    m_debug(debug),
     m_localAddr("127.0.0.1"),
     m_localPort(48100U),
     m_multiAddr("127.0.0.1"),
     m_multiPort(48200U),
     m_rxHead(0U), m_rxTail(0U),
     m_txHead(0U), m_txTail(0U),
-    m_rxOverflow(false)
+    m_rxOverflow(false),
+    m_noPollWarnCtr(0U)
 {
     ::memset(m_rxRing, 0, sizeof(m_rxRing));
     ::memset(m_txRing, 0, sizeof(m_txRing));
@@ -152,12 +155,32 @@ void MultiModemLink::process()
     fd_set rfds;
     FD_ZERO(&rfds);
     FD_SET(m_fd, &rfds);
-    if (::select(m_fd + 1, &rfds, nullptr, nullptr, &tv) <= 0)
+    const int sel = ::select(m_fd + 1, &rfds, nullptr, nullptr, &tv);
+    if (sel == 0) {
+        if (m_debug && txCount() >= MULTI_SAMPLES_PER_BLOCK) {
+            m_noPollWarnCtr++;
+            if ((m_noPollWarnCtr % 1000U) == 0U) {
+                ::LogDebugEx(LOG_SDR, "MultiModemLink::process()",
+                    "TX queued (%u samples) but no MMDVM-Multi poll datagram yet", txCount());
+            }
+        }
         return;
+    }
+
+    m_noPollWarnCtr = 0U;
+    if (sel < 0) {
+        ::LogError(LOG_SDR, "MultiModemLink, select() failed: %s", ::strerror(errno));
+        return;
+    }
 
     // receive the incoming request datagram
     uint8_t recvBuf[MULTI_PACKET_SIZE];
     ssize_t bytes = ::recvfrom(m_fd, recvBuf, MULTI_PACKET_SIZE, 0, nullptr, nullptr);
+    if (bytes < 0) {
+        ::LogError(LOG_SDR, "MultiModemLink, recvfrom() failed: %s", ::strerror(errno));
+        return;
+    }
+
     if (bytes != (ssize_t)MULTI_PACKET_SIZE) {
         if (bytes > 0)
             ::LogError(LOG_SDR, "MultiModemLink, short recieve %zd (expected %u)", bytes, MULTI_PACKET_SIZE);
@@ -172,6 +195,9 @@ void MultiModemLink::process()
         uint32_t cnt = MULTI_SAMPLES_PER_BLOCK;
         ::memcpy(reply, &cnt, sizeof(uint32_t));
 
+        if (m_debug)
+            Utils::dump(1U, "MultiModemLink, TX reply", reply, MULTI_TX_REPLY_SIZE);
+
         // copy TX samples from the ring buffer into the reply packet
         for (uint32_t i = 0U; i < MULTI_SAMPLES_PER_BLOCK; i++) {
             const TXSampleFrame& f = m_txRing[m_txTail % MULTI_RING_DEPTH];
@@ -182,11 +208,15 @@ void MultiModemLink::process()
         }
 
         // send the reply packet containing TX samples to the modem
-        ::sendto(m_fd, reply, MULTI_TX_REPLY_SIZE, 0, (struct sockaddr*)&m_modemAddr, m_modemAddrLen);
+        const ssize_t sent = ::sendto(m_fd, reply, MULTI_TX_REPLY_SIZE, 0, (struct sockaddr*)&m_modemAddr, m_modemAddrLen);
+        if (sent < 0)
+            ::LogError(LOG_SDR, "MultiModemLink, sendto(TX reply) failed: %s", ::strerror(errno));
     } else {
         // no TX data available; send 4-byte empty reply
         uint32_t zero = 0U;
-        ::sendto(m_fd, &zero, sizeof(zero), 0, (struct sockaddr*)&m_modemAddr, m_modemAddrLen);
+        const ssize_t sent = ::sendto(m_fd, &zero, sizeof(zero), 0, (struct sockaddr*)&m_modemAddr, m_modemAddrLen);
+        if (sent < 0)
+            ::LogError(LOG_SDR, "MultiModemLink, sendto(empty reply) failed: %s", ::strerror(errno));
     }
 
     // parse the RX payload from MMDVM-Multi
@@ -196,6 +226,9 @@ void MultiModemLink::process()
         ::LogError(LOG_SDR, "MultiModemLink, malformed RX packet, dataSize = %u", dataSize);
         return;
     }
+
+    if (m_debug)
+        Utils::dump(1U, "MultiModemLink, RX payload", recvBuf, dataSize);
 
     uint32_t rssi = 0U;
     ::memcpy(&rssi, recvBuf + sizeof(uint32_t), sizeof(uint32_t));
@@ -231,7 +264,7 @@ int MultiModemLink::readRx(int16_t* samples, uint8_t* control, uint16_t* rssi, i
 
         samples[i] = f.sample;
         control[i] = f.control;
-        rssi[i]    = f.rssi;
+        rssi[i] = f.rssi;
     }
 
     return count;

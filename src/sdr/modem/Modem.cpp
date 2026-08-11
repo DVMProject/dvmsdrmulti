@@ -88,7 +88,7 @@ void Modem::clock(uint32_t ms)
     m_serial.process();
     m_io.process();
 
-    // The following is for transmitting
+    // The following is for transmitting`
     if (m_dmrEnable && m_modemState == STATE_DMR) {
         if (m_duplex)
             m_dmrTX.process();

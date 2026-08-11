@@ -260,14 +260,6 @@ namespace modem
          * @param dly 
          */
         void delayInt(unsigned int dly);
-        /**
-         * @brief Route one RX_BLOCK_SIZE block through the per-protocol FIR filter chain.
-         * @param activeSamples DC-blocked (or raw) samples fed to protocol decoders.
-         * @param blockSamples Raw scaled samples (used by DMR which skips the DC blocker).
-         * @param blockRssi Per-sample RSSI values.
-         * @param blockControl Per-sample control marks.
-         */
-        void processRxBlock(q15_t* activeSamples, q15_t* blockSamples, uint16_t* blockRssi, uint8_t* blockControl);
     };
 } // namespace modem
 

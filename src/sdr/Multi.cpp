@@ -269,7 +269,7 @@ bool Multi::createModems()
 
             modem->setMultiAddress(mmLocalAddress, mmLocalPort, mmMultiAddress, mmMultiPort);
 
-            LogInfo("    MMDVM-Multi: my(%s:%u) <--> modem(%s:%u)",
+            LogInfo("    MMDVM Multi Link: local(%s:%u) <--> multi(%s:%u)",
                 mmLocalAddress.c_str(), mmLocalPort, mmMultiAddress.c_str(), mmMultiPort);
 
             bool ret = modem->open();

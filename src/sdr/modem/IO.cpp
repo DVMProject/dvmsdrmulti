@@ -85,7 +85,7 @@ IO::IO(modem::Modem* modem, bool debug) :
     m_modem(modem),
     m_started(false),
     m_txBuffer(TX_RINGBUFFER_SIZE),
-    m_link(),
+    m_link(debug),
     m_rrc_0_2_Filter(),
     m_boxcar_5_Filter(),
     m_dcFilter(),
@@ -265,7 +265,70 @@ void IO::process()
             activeSamples = dcSamples;
         }
 
-        processRxBlock(activeSamples, blockSamples, blockRssi, blockControl);
+        if (m_modem->m_modemState == STATE_IDLE) {
+            if (m_modem->m_p25Enable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_boxcar_5_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
+                m_modem->m_p25RX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+            }
+            if (m_modem->m_dmrEnable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_rrc_0_2_Filter, blockSamples, c4fmSamples, RX_BLOCK_SIZE);
+                if (m_modem->m_duplex)
+                    m_modem->m_dmrIdleRX.samples(c4fmSamples, RX_BLOCK_SIZE);
+                else
+                    m_modem->m_dmrDMORX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+            }
+            if (m_modem->m_nxdnEnable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+#if NXDN_BOXCAR_FILTER
+                ::arm_fir_fast_q15(&m_boxcar_10_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
+#else
+                q15_t rcSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_nxdn_0_2_Filter, activeSamples, rcSamples, RX_BLOCK_SIZE);
+                ::arm_fir_fast_q15(&m_nxdn_ISinc_Filter, rcSamples, c4fmSamples, RX_BLOCK_SIZE);
+#endif
+                m_modem->m_nxdnRX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+            }
+        }
+        else if (m_modem->m_modemState == STATE_DMR) {
+            if (m_modem->m_dmrEnable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_rrc_0_2_Filter, blockSamples, c4fmSamples, RX_BLOCK_SIZE);
+                if (m_modem->m_duplex) {
+                    if (m_modem->m_tx)
+                        m_modem->m_dmrRX.samples(c4fmSamples, blockRssi, blockControl, RX_BLOCK_SIZE);
+                    else
+                        m_modem->m_dmrIdleRX.samples(c4fmSamples, RX_BLOCK_SIZE);
+                } else {
+                    m_modem->m_dmrDMORX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+                }
+            }
+        }
+        else if (m_modem->m_modemState == STATE_P25) {
+            if (m_modem->m_p25Enable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_boxcar_5_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
+                m_modem->m_p25RX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+            }
+        }
+        else if (m_modem->m_modemState == STATE_NXDN) {
+            if (m_modem->m_nxdnEnable) {
+                q15_t c4fmSamples[RX_BLOCK_SIZE];
+#if NXDN_BOXCAR_FILTER
+                ::arm_fir_fast_q15(&m_boxcar_10_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
+#else
+                q15_t rcSamples[RX_BLOCK_SIZE];
+                ::arm_fir_fast_q15(&m_nxdn_0_2_Filter, activeSamples, rcSamples, RX_BLOCK_SIZE);
+                ::arm_fir_fast_q15(&m_nxdn_ISinc_Filter, rcSamples, c4fmSamples, RX_BLOCK_SIZE);
+#endif
+                m_modem->m_nxdnRX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
+            }
+        }
+        else if (m_modem->m_modemState == STATE_RSSI_CAL) {
+            m_modem->m_calRSSI.samples(blockRssi, RX_BLOCK_SIZE);
+        }
+
         m_watchdog++;
     }
 }
@@ -538,71 +601,3 @@ void IO::delayInt(unsigned int dly)
     ::usleep(dly * 1000U);
 }
 
-/* Route one RX_BLOCK_SIZE block through the per-protocol FIR filter chain (mirrors MMDVM-IQ CIO::process). */
-
-void IO::processRxBlock(q15_t* activeSamples, q15_t* blockSamples, uint16_t* blockRssi, uint8_t* blockControl)
-{
-    if (m_modem->m_modemState == STATE_IDLE) {
-        if (m_modem->m_p25Enable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_boxcar_5_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
-            m_modem->m_p25RX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-        }
-        if (m_modem->m_dmrEnable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_rrc_0_2_Filter, blockSamples, c4fmSamples, RX_BLOCK_SIZE);
-            if (m_modem->m_duplex)
-                m_modem->m_dmrIdleRX.samples(c4fmSamples, RX_BLOCK_SIZE);
-            else
-                m_modem->m_dmrDMORX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-        }
-        if (m_modem->m_nxdnEnable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-#if NXDN_BOXCAR_FILTER
-            ::arm_fir_fast_q15(&m_boxcar_10_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
-#else
-            q15_t rcSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_nxdn_0_2_Filter, activeSamples, rcSamples, RX_BLOCK_SIZE);
-            ::arm_fir_fast_q15(&m_nxdn_ISinc_Filter, rcSamples, c4fmSamples, RX_BLOCK_SIZE);
-#endif
-            m_modem->m_nxdnRX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-        }
-    }
-    else if (m_modem->m_modemState == STATE_DMR) {
-        if (m_modem->m_dmrEnable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_rrc_0_2_Filter, blockSamples, c4fmSamples, RX_BLOCK_SIZE);
-            if (m_modem->m_duplex) {
-                if (m_modem->m_tx)
-                    m_modem->m_dmrRX.samples(c4fmSamples, blockRssi, blockControl, RX_BLOCK_SIZE);
-                else
-                    m_modem->m_dmrIdleRX.samples(c4fmSamples, RX_BLOCK_SIZE);
-            } else {
-                m_modem->m_dmrDMORX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-            }
-        }
-    }
-    else if (m_modem->m_modemState == STATE_P25) {
-        if (m_modem->m_p25Enable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_boxcar_5_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
-            m_modem->m_p25RX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-        }
-    }
-    else if (m_modem->m_modemState == STATE_NXDN) {
-        if (m_modem->m_nxdnEnable) {
-            q15_t c4fmSamples[RX_BLOCK_SIZE];
-#if NXDN_BOXCAR_FILTER
-            ::arm_fir_fast_q15(&m_boxcar_10_Filter, activeSamples, c4fmSamples, RX_BLOCK_SIZE);
-#else
-            q15_t rcSamples[RX_BLOCK_SIZE];
-            ::arm_fir_fast_q15(&m_nxdn_0_2_Filter, activeSamples, rcSamples, RX_BLOCK_SIZE);
-            ::arm_fir_fast_q15(&m_nxdn_ISinc_Filter, rcSamples, c4fmSamples, RX_BLOCK_SIZE);
-#endif
-            m_modem->m_nxdnRX.samples(c4fmSamples, blockRssi, RX_BLOCK_SIZE);
-        }
-    }
-    else if (m_modem->m_modemState == STATE_RSSI_CAL) {
-        m_modem->m_calRSSI.samples(blockRssi, RX_BLOCK_SIZE);
-    }
-}

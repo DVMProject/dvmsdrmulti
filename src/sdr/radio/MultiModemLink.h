@@ -77,7 +77,7 @@ namespace radio
         /**
          * @brief Initializes a new instance of the MultiModemLink class.
          */
-        MultiModemLink();
+        MultiModemLink(bool debug);
         /**
          * @brief Finalizes an instance of the MultiModemLink class.
          */
@@ -152,10 +152,12 @@ namespace radio
         struct sockaddr_storage m_modemAddr;
         socklen_t m_modemAddrLen;
 
+        bool m_debug;
+
         std::string m_localAddr;
-        uint16_t    m_localPort;
+        uint16_t m_localPort;
         std::string m_multiAddr;
-        uint16_t    m_multiPort;
+        uint16_t m_multiPort;
 
         // Lock-free ring buffers (single-thread access from modem clock thread)
         RXSampleFrame m_rxRing[MULTI_RING_DEPTH];
@@ -167,6 +169,7 @@ namespace radio
         uint32_t m_txTail;
 
         bool m_rxOverflow;
+        uint32_t m_noPollWarnCtr;
     };
 } // namespace radio
 
